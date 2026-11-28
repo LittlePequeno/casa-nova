@@ -109,7 +109,7 @@ function render() {
   $("joke").textContent = (C.piadas.filter(p => pct >= p[0]).pop() || [0, ""])[1];
 }
 
-function formulario(i, { qtdMax, botao, check, nota, enviar }) {
+function formulario(i, { qtdMax, botao, nota, enviar }) {
   const visitante = ls.get("visitante", {});
   const f = el("form", "form");
   const nome = el("input"); nome.id = `nome-${i.id}`; nome.placeholder = "Seu nome"; nome.required = true; nome.maxLength = 80; nome.autocomplete = "name"; nome.value = visitante.nome || "";
@@ -127,20 +127,17 @@ function formulario(i, { qtdMax, botao, check, nota, enviar }) {
     f.append(wrap);
   }
 
-  const lbl = el("label", "check");
-  const chk = el("input"); chk.type = "checkbox"; chk.id = `check-${i.id}`;
-  lbl.append(chk, document.createTextNode(" " + check));
   const p = el("p", "nota", visitante.email ? "" : nota); p.hidden = !p.textContent;
 
   const ok = el("button", "btn", botao);
   const cancel = el("button", "btn ghost", "Voltar"); cancel.type = "button";
   cancel.onclick = () => { aberto = null; render(); };
   const btns = el("div", "actions"); btns.append(ok, cancel);
-  f.append(lbl, p, btns);
+  f.append(p, btns);
 
   f.onsubmit = e => {
     e.preventDefault();
-    const r = { nome: nome.value.trim(), email: email.value.trim(), comprado: chk.checked, token: novoToken(), qtd: sel ? Number(sel.value) : 1 };
+    const r = { nome: nome.value.trim(), email: email.value.trim(), comprado: false, token: novoToken(), qtd: sel ? Number(sel.value) : 1 };
     if (!r.nome || !email.checkValidity()) return;
     ls.set("visitante", { nome: r.nome, email: r.email });
     acao(ok, () => enviar(r));
@@ -209,22 +206,18 @@ function card(i) {
     body.append(formulario(i, {
       qtdMax: i.pix ? null : i.cotas - usadas(i),
       botao: i.pix ? "Reservar e ver o Pix" : "Reservar cota",
-      check: "Já mandei o Pix",
       nota: "Usamos o email só pra confirmar o Pix depois.",
       enviar: async r => {
         const id = await api.reservarCota(i, r);
         if (!id) throw new Error("Essas cotas acabaram de ser pegas. Escolhe uma quantidade menor.");
         minhasCotas.push({ id, item: i.id, qtd: r.qtd, token: r.token }); ls.set("minhasCotas", minhasCotas); aberto = null;
-        aviso(r.comprado
-          ? (i.pix ? "Registrado! Muito obrigado." : "Cota registrada! Muito obrigado.")
-          : `${i.pix ? "Reservado" : "Cota reservada"}! Falta só o Pix de ${fmt(r.qtd * valorCota(i))}.`);
-        if (!r.comprado) Pix.abrir(r.qtd * valorCota(i), i.pix ? i.nome : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"} · ${i.nome}`);
+        aviso(`${i.pix ? "Reservado" : "Cota reservada"}! Falta só o Pix de ${fmt(r.qtd * valorCota(i))}.`);
+        Pix.abrir(r.qtd * valorCota(i), i.pix ? i.nome : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"} · ${i.nome}`);
       },
     }));
   } else if (aberto === i.id || aberto === i.id + ":inteiro") {
     body.append(formulario(i, {
       botao: "Reservar",
-      check: "Já comprei",
       nota: "Usamos o email pra te mandar o endereço de entrega e confirmar a compra depois.",
       enviar: async r => {
         const deu = await api.reservar(i, r);
