@@ -118,6 +118,7 @@ async function responder(acao, btns) {
       qr.style.cssText = "background:none;border:0;cursor:pointer;font:inherit";
       qr.onclick = () => Pix.abrir(valor, item && item.pix ? item.nome : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"} · ${item ? item.nome : r.item_nome}`);
       stage.append(qr);
+      if (new URLSearchParams(location.search).get("pix")) qr.click(); // veio do botão "Ver o Pix de novo" do email
     }
   } catch { final("Deu ruim aqui", "Não conseguimos carregar. Tenta de novo daqui a pouco."); }
 })();

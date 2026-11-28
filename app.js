@@ -211,7 +211,6 @@ function card(i) {
         const id = await api.reservarCota(i, r);
         if (!id) throw new Error("Essas cotas acabaram de ser pegas. Escolhe uma quantidade menor.");
         minhasCotas.push({ id, item: i.id, qtd: r.qtd, token: r.token }); ls.set("minhasCotas", minhasCotas); aberto = null;
-        aviso(`${i.pix ? "Reservado" : "Cota reservada"}! Falta só o Pix de ${fmt(r.qtd * valorCota(i))}.`);
         Pix.abrir(r.qtd * valorCota(i), i.pix ? i.nome : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"} · ${i.nome}`);
       },
     }));
@@ -254,7 +253,7 @@ function obrigado(email, i) {
   const ok = el("button", i && i.url ? "btn ghost" : "btn", "Fechou!"); ok.type = "button"; ok.onclick = () => d.close();
   const acoes = el("div", "actions pix-acoes");
   if (i && i.url) {
-    const l = el("a", "btn", `Comprar ${i.loja ? "na " + i.loja : "na loja"}`); l.href = i.url; l.target = "_blank"; l.rel = "noopener";
+    const l = el("a", "btn", `Comprar ${!i.loja ? "na loja" : (i.loja === "Mercado Livre" ? "no " : "na ") + i.loja}`); l.href = i.url; l.target = "_blank"; l.rel = "noopener";
     acoes.append(l);
   }
   acoes.append(ok);

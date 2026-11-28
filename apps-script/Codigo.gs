@@ -177,11 +177,13 @@ function enviarPara_(email, itens) {
     `Oi, ${primeiroNome}!\n\n` +
     `Eu e Deborah adoramos que você ${verbo} ${listaTxt}! Vai nos ajudar à beça!\n\n` +
     `Só pra gente se organizar: ${pergunta} Dessa forma mantemos tudo atualizado e marcado certinho lá no site!\n\n` +
-    itens.map(i => `${rotulo_(i)}: ${link(i)}`).join("\n") +
+    itens.map(i => `${rotulo_(i)}: ${link(i)}` + (i._f.tipo === "cota" ? `\nVer o Pix de novo: ${link(i)}&pix=1` : "")).join("\n") +
     `\n\n${temCota ? `Chave Pix: ${p.pix}\n\n` : ""}Se não der notícia em alguns dias, a reserva volta pra lista.\n\n${ASSINATURA}`;
 
   const botoes = itens.map(i =>
-    `<p style="margin:0 0 10px"><a href="${link(i)}" style="display:inline-block;background:#3f5e3a;color:#fffaf2;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:99px">Responder sobre ${esc_(rotulo_(i))}</a></p>`
+    `<p style="margin:0 0 10px"><a href="${link(i)}" style="display:inline-block;background:#3f5e3a;color:#fffaf2;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:99px">Responder sobre ${esc_(rotulo_(i))}</a>` +
+    (i._f.tipo === "cota" ? ` <a href="${link(i)}&pix=1" style="display:inline-block;border:2px solid #3f5e3a;color:#3f5e3a;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:99px">Ver o Pix de novo</a>` : "") +
+    `</p>`
   ).join("");
 
   const html =
