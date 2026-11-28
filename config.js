@@ -11,7 +11,7 @@ window.CONFIG = {
   mensagem: "Chegou a hora! A casa é nossa, mas ainda tá meio vazia. Bora ajudar a encher? Escolhe um presente, reserva com seu nome e manda pro nosso endereço!",
   foto: "img/casal.jpg",
   legenda: "os novos moradores",
-  pix: "9840344f-0f74-47e8-b9dd-82d52fd98d44",
+  pix: "1ce89018-af64-4c67-84a3-0d5a5eec5792",
   pixNome: "Raphael",          // nome que aparece no QR (o app do banco mostra o nome real da conta)
   pixCidade: "Rio de Janeiro",
   pixValores: [50, 100, 200, 500, 1000], // botões de valor no fim da página
