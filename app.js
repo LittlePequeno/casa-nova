@@ -98,14 +98,16 @@ function render() {
   // grade
   $("grid").replaceChildren(...C.itens.filter(i => filtro === "Tudo" || i.comodo === filtro).map(card));
 
-  // progresso: item comum vale 1; item com cotas vale a fração preenchida
+  // progresso pelo valor: item reservado conta o preço inteiro, cota conta a parte já pega
   const total = C.itens.length;
-  const feito = C.itens.reduce((s, i) => s + (reservados.has(i.id) ? 1 : ehCota(i) ? usadas(i) / i.cotas : 0), 0);
+  const valorTotal = C.itens.reduce((s, i) => s + i.preco, 0);
+  const valorFeito = C.itens.reduce((s, i) => s + (reservados.has(i.id) ? i.preco : ehCota(i) ? i.preco * usadas(i) / i.cotas : 0), 0);
   const prontos = C.itens.filter(completo).length;
-  const pct = total ? Math.round(feito / total * 100) : 0;
+  const cotasPegas = C.itens.filter(i => i.cotas > 1 && !reservados.has(i.id)).reduce((s, i) => s + usadas(i), 0);
+  const pct = valorTotal ? Math.round(valorFeito / valorTotal * 100) : 0;
   $("pct").textContent = pct + "%";
   $("fill").style.width = pct + "%";
-  $("count").textContent = `${prontos} de ${total} presentes`;
+  $("count").textContent = `${prontos} de ${total} presentes` + (cotasPegas ? ` · ${cotasPegas} ${cotasPegas > 1 ? "cotas" : "cota"}` : "");
   $("joke").textContent = (C.piadas.filter(p => pct >= p[0]).pop() || [0, ""])[1];
 }
 

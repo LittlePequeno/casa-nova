@@ -150,13 +150,13 @@ function enviarEndereco_(email, itens) {
     `Valeu por reservar ${listaTxt}! Segue o endereço pra entrega:\n\n${p.endereco}\n\n` +
     `É só usar esse endereço no checkout da loja.\n\n${ASSINATURA}`;
 
-  const html =
-    `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2b2420;max-width:520px">` +
-    `<p>Oi, ${esc_(primeiroNome)}!</p>` +
-    `<p>Valeu por reservar <b>${esc_(listaTxt)}</b>! Segue o endereço pra entrega:</p>` +
-    `<p style="background:#f6efe4;border-left:4px solid #3f5e3a;padding:12px 16px;border-radius:8px">${esc_(p.endereco).replace(/\n/g, "<br>")}</p>` +
-    `<p>É só usar esse endereço no checkout da loja.</p>` +
-    `<p>${ASSINATURA}</p></div>`;
+  const html = layout_(p, `Oi, ${esc_(primeiroNome)}!`,
+    par_(`Valeu por reservar <b>${esc_(listaTxt)}</b>! Segue o endereço pra entrega:`) +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr>` +
+    `<td style="background:#f6efe4;border-left:4px solid #3f5e3a;border-radius:10px;padding:16px 18px;font:600 16px/1.6 Arial,Helvetica,sans-serif;color:#2b2420">` +
+    `<div style="font:800 11px/1 Arial,Helvetica,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#6f6158;margin-bottom:8px">Endereço de entrega</div>` +
+    `${esc_(p.endereco).replace(/\n/g, "<br>")}</td></tr></table>` +
+    par_("É só usar esse endereço no checkout da loja."));
 
   GmailApp.sendEmail(email, "Chá de casa nova Raphael & Deborah: endereço de entrega", texto, { htmlBody: html, name: ASSINATURA });
 }
@@ -180,23 +180,62 @@ function enviarPara_(email, itens) {
     itens.map(i => `${rotulo_(i)}: ${link(i)}` + (i._f.tipo === "cota" ? `\nVer o Pix de novo: ${link(i)}&pix=1` : "")).join("\n") +
     `\n\n${temCota ? `Chave Pix: ${p.pix}\n\n` : ""}Se não der notícia em alguns dias, a reserva volta pra lista.\n\n${ASSINATURA}`;
 
+  // um bloco por item: nome do presente e os botões lado a lado
   const botoes = itens.map(i =>
-    `<p style="margin:0 0 10px"><a href="${link(i)}" style="display:inline-block;background:#3f5e3a;color:#fffaf2;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:99px">Responder sobre ${esc_(rotulo_(i))}</a>` +
-    (i._f.tipo === "cota" ? ` <a href="${link(i)}&pix=1" style="display:inline-block;border:2px solid #3f5e3a;color:#3f5e3a;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:99px">Ver o Pix de novo</a>` : "") +
-    `</p>`
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#f6efe4;border-radius:12px"><tr><td style="padding:14px 16px">` +
+    `<div style="font:800 15px/1.4 Arial,Helvetica,sans-serif;color:#2b2420;margin-bottom:10px">${esc_(rotulo_(i))}</div>` +
+    `<table role="presentation" cellpadding="0" cellspacing="0"><tr>` +
+    `<td style="padding:0 8px 0 0">${botao_(link(i), "Responder", true)}</td>` +
+    (i._f.tipo === "cota" ? `<td>${botao_(link(i) + "&pix=1", "Ver o Pix de novo", false)}</td>` : "") +
+    `</tr></table></td></tr></table>`
   ).join("");
 
-  const html =
-    `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#2b2420;max-width:520px">` +
-    `<p>Oi, ${esc_(primeiroNome)}!</p>` +
-    `<p>Eu e Deborah adoramos que você ${verbo} <b>${esc_(listaTxt)}</b>! Vai nos ajudar à beça!</p>` +
-    `<p>Só pra gente se organizar: ${pergunta} Dessa forma mantemos tudo atualizado e marcado certinho lá no site!</p>` +
+  const html = layout_(p, `Oi, ${esc_(primeiroNome)}!`,
+    par_(`Eu e Deborah adoramos que você ${verbo} <b>${esc_(listaTxt)}</b>! Vai nos ajudar à beça!`) +
+    par_(`Só pra gente se organizar: ${pergunta} Dessa forma mantemos tudo atualizado e marcado certinho lá no site!`) +
     botoes +
-    (temCota ? `<p>Chave Pix: <b>${esc_(p.pix)}</b></p>` : "") +
-    `<p style="color:#6f6158;font-size:14px">Se não der notícia em alguns dias, a reserva volta pra lista.</p>` +
-    `<p>${ASSINATURA}</p></div>`;
+    (temCota ? `<p style="margin:16px 0 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#6f6158">Chave Pix: <b style="color:#2b2420">${esc_(p.pix)}</b></p>` : "") +
+    `<p style="margin:12px 0 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#6f6158">Se não der notícia em alguns dias, a reserva volta pra lista.</p>`);
 
   GmailApp.sendEmail(email, "Chá de casa nova Raphael & Deborah: confirmação do presente", texto, { htmlBody: html, name: ASSINATURA });
+}
+
+// ---------- visual dos emails (tabelas e estilo inline: é o que os apps de email entendem) ----------
+
+function layout_(p, titulo, corpo) {
+  const foto = `${p.site}/img/casal.jpg`;
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f6efe4">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6efe4"><tr><td align="center" style="padding:28px 12px">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fffaf2;border:1px solid #e4d6c3;border-radius:18px">` +
+    // topo: assinatura do chá
+    `<tr><td style="padding:22px 28px 0;font:800 11px/1 Arial,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#3f5e3a">Chá de casa nova</td></tr>` +
+    `<tr><td style="padding:6px 28px 0;font:400 22px/1.3 Georgia,'Times New Roman',serif;color:#2b2420">Raphael &amp; Deborah</td></tr>` +
+    // foto estilo polaroid
+    `<tr><td align="center" style="padding:22px 28px 6px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #e4d6c3;border-radius:4px"><tr><td style="padding:10px 10px 0">` +
+    `<img src="${foto}" width="200" alt="Raphael e Deborah" style="display:block;width:200px;max-width:100%;height:auto;border:0">` +
+    `</td></tr><tr><td align="center" style="padding:8px 10px 10px;font:italic 14px/1 Georgia,'Times New Roman',serif;color:#6f6158">os novos moradores</td></tr></table>` +
+    `</td></tr>` +
+    // conteúdo
+    `<tr><td style="padding:16px 28px 0;font:400 26px/1.25 Georgia,'Times New Roman',serif;color:#2b2420">${titulo}</td></tr>` +
+    `<tr><td style="padding:12px 28px 4px">${corpo}</td></tr>` +
+    // assinatura
+    `<tr><td style="padding:18px 28px 24px;font:italic 17px/1.4 Georgia,'Times New Roman',serif;color:#3f5e3a">Com carinho,<br>Raphael &amp; Deborah</td></tr>` +
+    `</table>` +
+    // rodapé
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:16px 12px 0;font:12px/1.5 Arial,Helvetica,sans-serif;color:#8a7b70">` +
+    `Você recebeu este email porque reservou um presente na nossa <a href="${p.site}" style="color:#3f5e3a">lista de casa nova</a>.` +
+    `</td></tr></table>` +
+    `</td></tr></table></body></html>`;
+}
+
+function par_(html) {
+  return `<p style="margin:0 0 14px;font:16px/1.6 Arial,Helvetica,sans-serif;color:#2b2420">${html}</p>`;
+}
+
+function botao_(href, texto, cheio) {
+  const cor = cheio ? "background:#3f5e3a;color:#fffaf2;border:2px solid #3f5e3a" : "background:#fffaf2;color:#3f5e3a;border:2px solid #3f5e3a";
+  return `<a href="${href}" style="display:inline-block;${cor};font:700 14px/1 Arial,Helvetica,sans-serif;text-decoration:none;padding:11px 18px;border-radius:99px;white-space:nowrap">${texto}</a>`;
 }
 
 // ---------- utilitários ----------
