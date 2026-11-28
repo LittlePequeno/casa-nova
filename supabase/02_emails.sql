@@ -67,3 +67,6 @@ grant execute on function public.responder_link(text, text) to anon;
 
 -- ===== PARTE 3 (endereço por email) =====
 alter table public.reservas add column if not exists endereco_enviado_em timestamptz;
+
+-- Script do Apps Script (Secret key = service_role) precisa ler, marcar e liberar reservas
+grant select, update, delete on public.reservas to service_role;

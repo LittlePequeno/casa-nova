@@ -9,10 +9,13 @@ index.html             página principal
 confirmar.html         página que abre pelo botão do email
 style.css              visual
 app.js                 lógica (lista, reserva, cancelamento)
+pix.js                 gera QR Code e Pix copia e cola com o valor certo
+vendor/qrcode.js       biblioteca de QR Code (MIT)
 config.js              <- só edita isso: textos, itens (foto, frase), Pix
-img/casal.jpg          foto de vocês
+img/                   foto de vocês e dos produtos
 supabase/schema.sql    banco (1ª vez)
 supabase/02_emails.sql banco: email, status e links de confirmação
+supabase/03_cotas.sql  banco: cotas
 apps-script/Codigo.gs  rotina diária de emails (roda na sua conta Google)
 ```
 
@@ -24,6 +27,12 @@ apps-script/Codigo.gs  rotina diária de emails (roda na sua conta Google)
 3. O botão abre `confirmar.html`, onde a pessoa escolhe "Já comprei" ou "Desisti". Só o clique na página age, então antivírus de email não confirma nada sozinho.
 4. Sem resposta em 3 dias: vocês recebem um aviso com nome e email.
 5. Mais 1 dia sem resposta: o item volta pra lista e vocês recebem o resumo.
+
+## Cotas
+
+Item caro dividido em partes pagas via Pix. No `config.js`, adiciona `cotas: 4` no item (o preço é dividido em 4).
+O card ganha uma barra própria, o convidado escolhe quantas cotas quer e recebe o valor do Pix na tela.
+Cotas pendentes passam pelo mesmo fluxo de confirmação dos itens (email em 5 dias, aviso em 3, libera em 1).
 
 ## Segurança
 

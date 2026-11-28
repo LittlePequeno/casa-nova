@@ -29,6 +29,8 @@
   .sign{font-family:var(--hand);font-size:1.4rem;margin:0}
 </style>
 <script src="config.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="pix.js" defer></script>
 </head>
 <body>
 <main class="stage" id="stage" aria-live="polite">
@@ -37,6 +39,7 @@
 <script>
 // Os botões só agem com clique: antivírus de email que abre o link não confirma nada sozinho.
 const C = window.CONFIG;
+C.itens.forEach(i => { if (i.pix) i.cotas = 1; });
 const link = new URLSearchParams(location.search).get("t") || "";
 const stage = document.getElementById("stage");
 const headers = { apikey: C.supabaseAnonKey, "Content-Type": "application/json" };
@@ -62,7 +65,11 @@ function presente(r) {
   if (item.foto) { const img = el("img"); img.src = item.foto; img.alt = item.nome; pic.append(img); }
   else pic.textContent = item.sigla || item.nome.slice(0, 2).toUpperCase();
   const txt = el("div"); txt.append(el("b", null, item.nome));
-  if (item.frase) txt.append(el("small", null, item.frase));
+  if (r.tipo === "cota" && item.cotas) {
+    const valor = Math.ceil(item.preco / item.cotas) * r.qtd;
+    const brl = valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+    txt.append(el("small", null, item.pix ? `${brl} via Pix` : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"} · ${brl} via Pix`));
+  } else if (item.frase) txt.append(el("small", null, item.frase));
   g.append(pic, txt);
   return g;
 }
@@ -89,7 +96,8 @@ async function responder(acao, btns) {
     if (!r) return final("Ué, sumiu", "Essa reserva não existe mais. Talvez já tenha sido liberada.");
     const primeiro = String(r.nome).split(" ")[0];
     if (r.status === "confirmado") return final(`Valeu, ${primeiro}!`, "Esse presente já está confirmado. Tá tudo certo por aqui.");
-    const sim = el("button", "btn", "Já comprei!"); sim.type = "button";
+    const cota = r.tipo === "cota";
+    const sim = el("button", "btn", cota ? "Já mandei o Pix!" : "Já comprei!"); sim.type = "button";
     const nao = el("button", "btn ghost", "Desisti, pode liberar"); nao.type = "button";
     sim.onclick = () => responder("comprei", [sim, nao]);
     nao.onclick = () => responder("desisti", [sim, nao]);
@@ -97,10 +105,20 @@ async function responder(acao, btns) {
     stage.replaceChildren(
       polaroid(),
       el("h1", "hello", `Oi, ${primeiro}!`),
-      el("p", "sub", "A gente ficou muito feliz com a sua reserva. Só pra organizar a lista: já deu tempo de comprar?"),
+      el("p", "sub", cota
+        ? "A gente ficou muito feliz com a sua ajuda. Só pra organizar a lista: já deu tempo de mandar o Pix?"
+        : "A gente ficou muito feliz com a sua reserva. Só pra organizar a lista: já deu tempo de comprar?"),
       presente(r),
       choices
     );
+    if (cota) {
+      const item = C.itens.find(x => x.id === r.item_id);
+      const valor = item && item.cotas ? Math.ceil(item.preco / item.cotas) * r.qtd : null;
+      const qr = el("button", "back", "Ainda não mandei? Ver o QR Code do Pix"); qr.type = "button";
+      qr.style.cssText = "background:none;border:0;cursor:pointer;font:inherit";
+      qr.onclick = () => Pix.abrir(valor, item && item.pix ? item.nome : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"} · ${item ? item.nome : r.item_nome}`);
+      stage.append(qr);
+    }
   } catch { final("Deu ruim aqui", "Não conseguimos carregar. Tenta de novo daqui a pouco."); }
 })();
 </script>
