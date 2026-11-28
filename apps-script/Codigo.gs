@@ -21,9 +21,24 @@ const MAX_EMAILS_POR_DIA = 30; // trava de segurança
 
 // ---------- entrada ----------
 
-/** A cada 5 minutos: manda o endereço pra quem acabou de reservar. */
+/** A cada 5 minutos: manda o endereço pra quem acabou de reservar (reserva, caso o aviso do site falhe). */
 function rodarRapido() {
-  enviarEnderecos_();
+  comTrava_(enviarEnderecos_);
+}
+
+/**
+ * O site chama este endereço logo depois de uma reserva (Implantar > App da Web).
+ * Não recebe nenhum dado: só manda os endereços pendentes que já estão no banco.
+ */
+function doGet() {
+  comTrava_(enviarEnderecos_);
+  return ContentService.createTextOutput("ok");
+}
+
+function comTrava_(fn) {
+  const trava = LockService.getScriptLock();
+  if (!trava.tryLock(25000)) return; // outra execução já está mandando
+  try { fn(); } finally { trava.releaseLock(); }
 }
 
 /** Uma vez por dia: confirmações, avisos e liberações. */

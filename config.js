@@ -15,6 +15,7 @@ window.CONFIG = {
   pixNome: "Raphael",          // nome que aparece no QR (o app do banco mostra o nome real da conta)
   pixCidade: "Rio de Janeiro",
   pixValores: [50, 100, 200, 500, 1000], // botões de valor no fim da página
+  emailUrl: "https://script.google.com/macros/s/AKfycbxwVYS-Rr9RhXwDChzCholea-jp2FrodxeLOmDQK0ppDfTlTEoZdF93BcNorpFq85zqkw/exec", // URL do App da Web do Apps Script (Implantar > Nova implantação). Faz o email do endereço sair na hora.
   // O endereço não fica aqui: ele vai só por email, configurado no Apps Script (propriedade ENDERECO).
 
   // Frase da barra de progresso: a partir de qual % aparece
