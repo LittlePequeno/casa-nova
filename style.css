@@ -96,3 +96,4 @@ html{scroll-behavior:smooth}
 .addr b{display:block;font-family:var(--display);font-weight:400;font-size:1.3rem;margin-bottom:4px}
 .foot{text-align:center;color:var(--muted);font-family:var(--hand);font-size:1.4rem}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.pix-acoes{justify-content:center;margin-top:4px}

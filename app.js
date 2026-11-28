@@ -231,7 +231,7 @@ function card(i) {
         if (!deu) throw new Error("Alguém reservou esse item agora há pouco.");
         meusTokens[i.id] = r.token; ls.set("meusTokens", meusTokens); aberto = null;
         if (C.emailUrl) fetch(C.emailUrl, { mode: "no-cors" }).catch(() => {}); // dispara o email do endereço na hora
-        obrigado(r.email);
+        obrigado(r.email, i);
       },
     }));
   } else {
@@ -254,15 +254,23 @@ function card(i) {
   return art;
 }
 
-function obrigado(email) {
+function obrigado(email, i) {
   const d = el("dialog", "pixdlg");
   const box = el("div", "pix-box");
   const x = el("button", "pix-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = () => d.close();
-  const ok = el("button", "btn", "Fechou!"); ok.type = "button"; ok.onclick = () => d.close();
+  const ok = el("button", i && i.url ? "btn ghost" : "btn", "Fechou!"); ok.type = "button"; ok.onclick = () => d.close();
+  const acoes = el("div", "actions pix-acoes");
+  if (i && i.url) {
+    const l = el("a", "btn", `Comprar ${i.loja ? "na " + i.loja : "na loja"}`); l.href = i.url; l.target = "_blank"; l.rel = "noopener";
+    acoes.append(l);
+  }
+  acoes.append(ok);
   box.append(x, el("h2", null, "Boa, valeu!"),
     el("p", "pix-desc", "Dá uma olhadinha no email que você cadastrou aqui pra mais detalhes!"),
     el("p", "pix-label", email),
-    el("p", "pix-desc", "Se não aparecer em alguns minutos, olha o spam."), ok);
+    el("p", "pix-desc", "Se não aparecer em alguns minutos, olha o spam."));
+  if (i && i.variante) box.append(el("p", "variante", `Na loja, escolha: ${i.variante}`));
+  box.append(acoes);
   d.append(box); document.body.append(d);
   d.addEventListener("close", () => d.remove());
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
