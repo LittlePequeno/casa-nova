@@ -72,7 +72,7 @@ function testarEmail() {
 function enviarEnderecos_() {
   const validos = idsDoSite_();
   const linhas = sb_("get", "reservas?select=item_id,item_nome,nome,email&endereco_enviado_em=is.null&email=not.is.null")
-    .filter(r => validos.has(r.item_id))
+    .filter(r => validos.has(String(r.item_id).split(".")[0])) // "item.opcao.n" conta como o item
     .slice(0, MAX_EMAILS_POR_DIA);
   const porEmail = {};
   linhas.forEach(r => (porEmail[r.email] = porEmail[r.email] || []).push(r));
@@ -107,7 +107,7 @@ function enviarConfirmacoes_(fontes, filtroTempo) {
   // Só itens que existem na lista do site: ninguém usa a função de reserva pra disparar email do seu Gmail pra terceiros.
   const validos = idsDoSite_();
   const linhas = buscar_(`status=eq.pendente&email_enviado_em=is.null&email=not.is.null&${filtroTempo}`, fontes)
-    .filter(r => validos.has(r.item_id))
+    .filter(r => validos.has(String(r.item_id).split(".")[0])) // "item.opcao.n" conta como o item
     .slice(0, MAX_EMAILS_POR_DIA);
   const porEmail = {};
   linhas.forEach(r => (porEmail[r.email] = porEmail[r.email] || []).push(r));

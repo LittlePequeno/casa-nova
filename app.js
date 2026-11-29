@@ -1,6 +1,13 @@
 const C = window.CONFIG;
 C.itens = C.itens.filter(i => !i.oculto); // itens com oculto: true ficam guardados no config, mas não aparecem
 C.itens.forEach(i => { if (i.pix) i.cotas = 1; }); // item via Pix funciona como uma cota única
+// item com opções: cada opção tem até "max" kits; cada kit é uma reserva própria (id "item.opcao.n")
+C.itens.forEach(i => {
+  if (!i.opcoes) return;
+  i.opcoes.forEach(o => (o.max = o.max || 1));
+  i.preco = Math.min(...i.opcoes.map(o => o.preco));
+  i.foto = i.foto || i.opcoes[0].foto;
+});
 C.itens.sort((a, b) => b.preco - a.preco); // mais caro primeiro
 const ONLINE = Boolean(C.supabaseUrl && C.supabaseAnonKey);
 const TEM_COTAS = C.itens.some(i => i.cotas > 1);
@@ -74,14 +81,23 @@ let reservados = new Set();
 let cotasUsadas = {}; // { item_id: qtd }
 let aberto = null;
 let filtro = "Tudo";
-const fmt = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+// preço redondo sem centavos (R$ 660); quebrado com centavos (R$ 33,90)
+const fmt = v => { const c = Math.round(v * 100) % 100 !== 0; return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: c ? 2 : 0 }); };
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const ehCota = i => i.cotas > 1 || Boolean(i.pix);
 const valorCota = i => Math.ceil(i.preco / i.cotas);
 const usadas = i => Math.min(cotasUsadas[i.id] || 0, i.cotas);
 const inteiro = i => i.cotas > 1 && !i.pix && Boolean(i.url); // item com cotas que também pode ser dado inteiro na loja
-const completo = i => reservados.has(i.id) || (ehCota(i) && usadas(i) >= i.cotas);
+const unidades = (i, o) => Array.from({ length: o.max }, (_, k) => `${i.id}.${o.id}.${k + 1}`);
+const livres = (i, o) => unidades(i, o).filter(u => !reservados.has(u));
+const todasUnidades = i => i.opcoes.flatMap(o => unidades(i, o));
+const completo = i => i.opcoes ? todasUnidades(i).every(u => reservados.has(u))
+  : reservados.has(i.id) || (ehCota(i) && usadas(i) >= i.cotas);
+// valor total e valor já reservado de cada item (base da barra de progresso)
+const valorTotal = i => i.opcoes ? i.opcoes.reduce((s, o) => s + o.preco * o.max, 0) : i.preco;
+const valorFeito = i => i.opcoes ? i.opcoes.reduce((s, o) => s + o.preco * (o.max - livres(i, o).length), 0)
+  : reservados.has(i.id) ? i.preco : ehCota(i) ? i.preco * usadas(i) / i.cotas : 0;
 
 function erro(msg) { $("erro").textContent = msg || ""; $("erro").hidden = !msg; }
 function aviso(msg) { $("aviso").textContent = msg || ""; $("aviso").hidden = !msg; if (msg) $("aviso").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
@@ -100,18 +116,18 @@ function render() {
 
   // progresso pelo valor: item reservado conta o preço inteiro, cota conta a parte já pega
   const total = C.itens.length;
-  const valorTotal = C.itens.reduce((s, i) => s + i.preco, 0);
-  const valorFeito = C.itens.reduce((s, i) => s + (reservados.has(i.id) ? i.preco : ehCota(i) ? i.preco * usadas(i) / i.cotas : 0), 0);
+  const vTotal = C.itens.reduce((s, i) => s + valorTotal(i), 0);
+  const vFeito = C.itens.reduce((s, i) => s + valorFeito(i), 0);
   const prontos = C.itens.filter(completo).length;
   const cotasPegas = C.itens.filter(i => i.cotas > 1 && !reservados.has(i.id)).reduce((s, i) => s + usadas(i), 0);
-  const pct = valorTotal ? Math.round(valorFeito / valorTotal * 100) : 0;
+  const pct = vTotal ? Math.round(vFeito / vTotal * 100) : 0;
   $("pct").textContent = pct + "%";
   $("fill").style.width = pct + "%";
   $("count").textContent = `${prontos} de ${total} presentes` + (cotasPegas ? ` · ${cotasPegas} ${cotasPegas > 1 ? "cotas" : "cota"}` : "");
   $("joke").textContent = (C.piadas.filter(p => pct >= p[0]).pop() || [0, ""])[1];
 }
 
-function formulario(i, { qtdMax, botao, nota, enviar }) {
+function formulario(i, { qtdMax, botao, nota, enviar, loja }) {
   const visitante = ls.get("visitante", {});
   const f = el("form", "form");
   const nome = el("input"); nome.id = `nome-${i.id}`; nome.placeholder = "Seu nome"; nome.required = true; nome.maxLength = 80; nome.autocomplete = "name"; nome.value = visitante.nome || "";
@@ -142,7 +158,10 @@ function formulario(i, { qtdMax, botao, nota, enviar }) {
     const r = { nome: nome.value.trim(), email: email.value.trim(), comprado: false, token: novoToken(), qtd: sel ? Number(sel.value) : 1 };
     if (!r.nome || !email.checkValidity()) return;
     ls.set("visitante", { nome: r.nome, email: r.email });
-    acao(ok, () => enviar(r));
+    const aba = abaDaLoja(loja);
+    acao(ok, async () => {
+      try { await enviar(r); aba.ir(); } catch (e) { aba.fechar(); throw e; }
+    });
   };
   setTimeout(() => (visitante.nome ? ok : nome).focus());
   return f;
@@ -156,6 +175,7 @@ function fotoDe(i) {
 }
 
 function card(i) {
+  if (i.opcoes) return cardOpcoes(i);
   const cota = ehCota(i);
   const cheio = completo(i);
   const art = el("article", "card" + (cheio ? " taken" : ""));
@@ -226,6 +246,7 @@ function card(i) {
   } else if (aberto === i.id || aberto === i.id + ":inteiro") {
     body.append(formulario(i, {
       botao: "Reservar",
+      loja: i.url,
       nota: "Usamos o email pra te mandar o endereço de entrega e confirmar a compra depois.",
       enviar: async r => {
         const deu = await api.reservar(i, r);
@@ -279,6 +300,141 @@ function obrigado(email, i) {
   d.addEventListener("close", () => d.remove());
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
   d.showModal();
+}
+
+// ---------- itens com opções ----------
+function cardOpcoes(i) {
+  const cheio = completo(i);
+  const art = el("article", "card" + (cheio ? " taken" : ""));
+  const thumb = el("div", "thumb");
+  if (i.foto) thumb.append(fotoDe(i)); else thumb.textContent = i.sigla || i.nome.slice(0, 2).toUpperCase();
+  const body = el("div", "body");
+  body.append(el("div", "room", i.comodo), el("h3", null, i.nome), el("p", "quip", i.frase || ""));
+  const precos = [...new Set(i.opcoes.map(o => o.preco))];
+  const row = el("div", "row");
+  row.append(el("span", "price", precos.length > 1 ? `a partir de ${fmt(Math.min(...precos))}` : fmt(precos[0])));
+  body.append(row);
+  const total = todasUnidades(i).length, restam = todasUnidades(i).filter(u => !reservados.has(u)).length;
+  if (i.opcoes.length > 1 || total > 1) {
+    body.append(el("p", "nota", restam === total ? `${i.opcoes.length > 1 ? i.opcoes.length + " opções" : total + " kits"} pra escolher`
+      : `${restam} de ${total} ainda ${restam === 1 ? "disponível" : "disponíveis"}`));
+  }
+  if (cheio) row.append(el("span", "stamp", "esse já está reservado!"));
+
+  const minhas = todasUnidades(i).filter(u => reservados.has(u) && meusTokens[u]);
+  if (minhas.length) {
+    const b = el("button", "btn ghost", minhas.length > 1 ? "Cancelar minhas reservas" : "Cancelar minha reserva"); b.type = "button";
+    b.onclick = () => acao(b, async () => {
+      for (const u of minhas) { await api.cancelar(u, meusTokens[u]); delete meusTokens[u]; }
+      ls.set("meusTokens", meusTokens);
+    });
+    body.append(b);
+  }
+  if (!cheio) {
+    const a = el("div", "actions");
+    const b = el("button", "btn", i.opcoes.length > 1 ? "Ver as opções" : "Eu dou esse"); b.type = "button";
+    b.onclick = () => { erro(); aviso(); escolher(i); };
+    a.append(b);
+    body.append(a);
+  }
+  art.append(thumb, body);
+  return art;
+}
+
+// janela com as opções; depois de escolher, pede nome e email
+function escolher(i) {
+  const d = el("dialog", "pixdlg opdlg");
+  const box = el("div", "pix-box op-box");
+  const fechar = () => d.close();
+  const x = el("button", "pix-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fechar;
+
+  const lista = () => {
+    const ul = el("div", "op-lista");
+    i.opcoes.forEach(o => {
+      const resta = livres(i, o).length;
+      const li = el("div", "op" + (resta ? "" : " esgotada"));
+      const pic = el("div", "op-pic");
+      if (o.foto) { const im = el("img"); im.src = o.foto; im.alt = o.nome; pic.append(im); }
+      const info = el("div", "op-info");
+      info.append(el("b", null, o.nome), el("span", "op-preco", fmt(o.preco) + (o.loja ? ` · ${o.loja}` : "")));
+      if (o.variante) info.append(el("span", "op-var", `Na loja, escolha: ${o.variante}`));
+      if (o.max > 1) info.append(el("span", "op-var", resta ? `${resta} de ${o.max} kits disponíveis` : "kits esgotados"));
+      const acoes = el("div", "op-acoes");
+      if (o.url) { const l = el("a", "link", "ver na loja"); l.href = o.url; l.target = "_blank"; l.rel = "noopener"; acoes.append(l); }
+      if (resta) { const b = el("button", "btn", "Quero esse"); b.type = "button"; b.onclick = () => form(o); acoes.append(b); }
+      else acoes.append(el("span", "stamp mini-stamp", "já reservado!"));
+      info.append(acoes);
+      li.append(pic, info); ul.append(li);
+    });
+    box.replaceChildren(x, el("h2", null, i.nome), el("p", "pix-desc", "Escolhe uma das opções. Cada uma pode ser dada por uma pessoa diferente."), ul);
+  };
+
+  const form = o => {
+    const resta = livres(i, o);
+    const visitante = ls.get("visitante", {});
+    const f = el("form", "form op-form");
+    const nome = el("input"); nome.placeholder = "Seu nome"; nome.required = true; nome.maxLength = 80; nome.autocomplete = "name"; nome.value = visitante.nome || "";
+    const email = el("input"); email.type = "email"; email.placeholder = "Seu email"; email.required = true; email.maxLength = 120; email.autocomplete = "email"; email.value = visitante.email || "";
+    f.append(nome, email);
+    let sel = null;
+    if (resta.length > 1) {
+      const w = el("label", "qtd"); sel = el("select");
+      for (let n = 1; n <= resta.length; n++) { const op = el("option", null, `${n} ${n > 1 ? "kits" : "kit"} · ${fmt(n * o.preco)}`); op.value = n; sel.append(op); }
+      w.append(el("span", null, "Quantos kits?"), sel); f.append(w);
+    }
+    if (!visitante.email) f.append(el("p", "nota", "Usamos o email pra te mandar o endereço de entrega e confirmar a compra depois."));
+    const ok = el("button", "btn", "Reservar");
+    const volta = el("button", "btn ghost", "Voltar"); volta.type = "button"; volta.onclick = lista;
+    const btns = el("div", "actions"); btns.append(ok, volta); f.append(btns);
+    const msg = el("p", "erro"); msg.hidden = true; f.append(msg);
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const r = { nome: nome.value.trim(), email: email.value.trim(), comprado: false };
+      if (!r.nome || !email.checkValidity()) return;
+      ls.set("visitante", { nome: r.nome, email: r.email });
+      ok.disabled = true; msg.hidden = true;
+      const aba = abaDaLoja(o.url);
+      const quero = sel ? Number(sel.value) : 1;
+      let feitos = 0;
+      try {
+        for (const u of livres(i, o)) {
+          if (feitos >= quero) break;
+          const n = u.split(".").pop();
+          const nomeUnidade = `${i.nome}: ${o.nome}` + (o.max > 1 ? ` (kit ${n})` : "");
+          const token = novoToken();
+          if (await api.reservar({ id: u, nome: nomeUnidade }, { ...r, token })) { meusTokens[u] = token; feitos++; }
+        }
+      } catch (err) { msg.textContent = err.message; msg.hidden = false; }
+      ls.set("meusTokens", meusTokens);
+      if (feitos) aba.ir(); else aba.fechar();
+      if (!feitos) { msg.textContent = msg.textContent || "Alguém acabou de reservar essa opção. Escolhe outra."; msg.hidden = false; ok.disabled = false; await atualizar(); lista(); return; }
+      d.close();
+      if (C.emailUrl) fetch(C.emailUrl, { mode: "no-cors" }).catch(() => {});
+      obrigado(r.email, o);
+      atualizar();
+    };
+    box.replaceChildren(x, el("h2", null, o.nome), el("p", "pix-desc", `${i.nome} · ${fmt(o.preco)}${o.max > 1 ? " cada kit" : ""}`), f);
+    setTimeout(() => (visitante.nome ? ok : nome).focus());
+  };
+
+  lista();
+  d.append(box); document.body.append(d);
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+  d.showModal();
+}
+
+// Abre a aba da loja já no clique (o navegador bloqueia abas abertas depois de esperar o servidor).
+// A aba nasce com "Reservando…" e vai pra loja quando a reserva dá certo; se der errado, ela fecha.
+function abaDaLoja(url) {
+  if (!url) return { ir() {}, fechar() {} };
+  let w = null;
+  try { w = window.open("", "_blank"); } catch {}
+  if (w) { try { w.opener = null; w.document.title = "Reservando…"; w.document.body.innerHTML = '<p style="font:16px system-ui;padding:24px">Reservando seu presente…</p>'; } catch {} }
+  return {
+    ir() { if (w && !w.closed) w.location.href = url; },
+    fechar() { if (w && !w.closed) w.close(); },
+  };
 }
 
 async function acao(btn, fn) {

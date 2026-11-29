@@ -45,17 +45,24 @@ function itensDoSite_() {
 
 function montarPainel_() {
   const itens = itensDoSite_();
-  const reservas = ler_("reservas", "item_id,nome,email,status,criado_em,endereco_enviado_em,email_enviado_em,aviso_enviado_em");
+  const reservas = ler_("reservas", "item_id,item_nome,nome,email,status,criado_em,endereco_enviado_em,email_enviado_em,aviso_enviado_em");
   const cotas = ler_("cotas", "item_id,qtd,nome,email,status,criado_em,email_enviado_em,aviso_enviado_em");
 
-  const brl = v => "R$ " + Math.round(v).toLocaleString("pt-BR");
+  const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: Math.round(v * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
   const quando = s => Utilities.formatDate(new Date(s), "America/Sao_Paulo", "dd/MM HH:mm");
-  const item = id => itens.find(i => i.id === id) || { id, nome: id, preco: 0, cotas: 1 };
+  // item com opções: o id da reserva vem como "item.opcao.n"
+  const item = id => {
+    const [base, opId] = String(id).split(".");
+    const pai = itens.find(i => i.id === base);
+    const op = pai && pai.opcoes && pai.opcoes.find(o => o.id === opId);
+    if (op) return { id, nome: `${pai.nome}: ${op.nome}`, preco: op.preco, cotas: 1, comodo: pai.comodo };
+    return pai || { id, nome: id, preco: 0, cotas: 1 };
+  };
   const valorCota = i => Math.ceil(i.preco / Math.max(i.cotas, 1));
   const sim = t => `<span class="tag ok">${t}</span>`, espera = t => `<span class="tag meio">${t}</span>`, nada = t => `<span class="tag livre">${t}</span>`, alerta = t => `<span class="tag alerta">${t}</span>`;
 
   // uma linha por reserva: item inteiro, cota ou Pix
-  const linhas = reservas.map(r => ({ r, i: item(r.item_id), tipo: "item inteiro", valor: item(r.item_id).preco, endereco: true }))
+  const linhas = reservas.map(r => ({ r, i: Object.assign({}, item(r.item_id), r.item_nome ? { nome: r.item_nome } : {}), tipo: "item inteiro", valor: item(r.item_id).preco, endereco: true }))
     .concat(cotas.map(r => { const i = item(r.item_id); return { r, i, tipo: i.pix ? "Pix" : `${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"}`, valor: r.qtd * valorCota(i), endereco: false }; }))
     .sort((a, b) => b.r.criado_em.localeCompare(a.r.criado_em));
 
@@ -85,6 +92,13 @@ function montarPainel_() {
 
   // situação de cada presente
   const resumo = itens.map(i => {
+    if (i.opcoes) {
+      const total = i.opcoes.reduce((s, o) => s + (o.max || 1), 0);
+      const feitos = reservas.filter(x => String(x.item_id).split(".")[0] === i.id).length;
+      const precos = i.opcoes.map(o => o.preco);
+      return `<tr><td>${esc_(i.nome)}<br><span class="muted">${esc_(i.comodo)} · ${i.opcoes.length > 1 ? `${i.opcoes.length} opções, ` : ""}${brl(Math.min(...precos))}${precos.length > 1 ? ` a ${brl(Math.max(...precos))}` : ""}</span></td>` +
+        `<td class="barra"><div class="mini"><i style="width:${feitos / total * 100}%"></i></div><span class="muted">${feitos} de ${total} reservados</span></td></tr>`;
+    }
     const r = reservas.find(x => x.item_id === i.id);
     const usadas = cotas.filter(x => x.item_id === i.id).reduce((s, x) => s + x.qtd, 0);
     const total = i.cotas > 1 ? i.cotas : 1;

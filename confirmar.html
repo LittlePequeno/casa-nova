@@ -62,7 +62,12 @@ function polaroid() {
 }
 
 function presente(r) {
-  const item = C.itens.find(i => i.id === r.item_id) || { nome: r.item_nome || "Seu presente" };
+  // item com opções: o id vem como "item.opcao.n"; a foto e o nome são da opção escolhida
+  const [base, opId] = String(r.item_id).split(".");
+  const pai = C.itens.find(i => i.id === base);
+  const op = pai && pai.opcoes && pai.opcoes.find(o => o.id === opId);
+  const item = op ? { nome: r.item_nome || `${pai.nome}: ${op.nome}`, foto: op.foto || pai.foto, sigla: pai.sigla, frase: pai.frase }
+    : pai || { nome: r.item_nome || "Seu presente" };
   const g = el("div", "gift");
   const pic = el("div", "pic");
   if (item.foto) { const img = el("img"); img.src = item.foto; img.alt = item.nome; pic.append(img); }
