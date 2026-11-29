@@ -55,7 +55,9 @@ const api = ONLINE ? {
     return this.rpc("reservar_cota", { p_item: item.id, p_item_nome: item.nome, p_total: item.cotas, p_qtd: r.qtd, p_nome: r.nome, p_email: r.email, p_token: r.token, p_pago: r.comprado });
   },
   cancelarCota(id, token) { return this.rpc("cancelar_cota", { p_id: id, p_token: token }); },
+  pixLivre(r) { return this.rpc("reservar_pix_livre", { p_nome: r.nome, p_email: r.email || null, p_valor: r.valor, p_token: novoToken() }); },
 } : {
+  async pixLivre() { return null; },
   async reservados() { return new Set(Object.keys(ls.get("demoReservas", {}))); },
   async reservar({ id: item }, { nome }) {
     const d = ls.get("demoReservas", {}); if (d[item]) return false;
@@ -477,13 +479,49 @@ document.querySelectorAll("#pilha figcaption").forEach(f => (f.textContent = C.l
   pilha.addEventListener("click", trocar);
   pilha.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trocar(); } });
 })();
+// Pix livre: pede o nome antes do QR pra registrar no painel como "Pix livre" (separado dos itens)
+function pixLivre(valorFixo) {
+  const d = el("dialog", "pixdlg");
+  const box = el("div", "pix-box op-box");
+  const x = el("button", "pix-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = () => d.close();
+  const visitante = ls.get("visitante", {});
+  const f = el("form", "form op-form");
+  const nome = el("input"); nome.placeholder = "Seu nome"; nome.required = true; nome.maxLength = 80; nome.autocomplete = "name"; nome.value = visitante.nome || "";
+  const email = el("input"); email.type = "email"; email.placeholder = "Seu email (opcional)"; email.maxLength = 120; email.autocomplete = "email"; email.value = visitante.email || "";
+  f.append(nome, email);
+  let valor = null;
+  if (!valorFixo) {
+    valor = el("input"); valor.type = "number"; valor.min = "1"; valor.step = "0.01"; valor.inputMode = "decimal"; valor.required = true; valor.placeholder = "Valor em R$";
+    f.append(valor);
+  }
+  f.append(el("p", "nota", "É só pra gente saber quem mandou e agradecer."));
+  const ok = el("button", "btn", "Ver o Pix");
+  const btns = el("div", "actions"); btns.append(ok); f.append(btns);
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = valorFixo || Number(valor.value);
+    if (!nome.value.trim() || !email.checkValidity() || !(v >= 1)) return;
+    ls.set("visitante", { nome: nome.value.trim(), email: email.value.trim() || visitante.email || "" });
+    ok.disabled = true;
+    try { await api.pixLivre({ nome: nome.value.trim(), email: email.value.trim(), valor: v }); } catch {} // se falhar, o Pix abre mesmo assim
+    d.close();
+    Pix.abrir(v, "Muito obrigado pela ajuda!");
+  };
+  box.append(x, el("h2", null, valorFixo ? `Pix de ${fmt(valorFixo)}` : "Pix de outro valor"), el("p", "pix-desc", "Antes do QR, conta pra gente quem tá mandando."), f);
+  d.append(box); document.body.append(d);
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", ev => { if (ev.target === d) d.close(); });
+  d.showModal();
+  setTimeout(() => (nome.value ? (valor || ok) : nome).focus());
+}
+
 $("pixvalores").replaceChildren(
   ...(C.pixValores || [50, 100, 200, 500, 1000]).map(v => {
     const b = el("button", "btn", fmt(v)); b.type = "button";
-    b.onclick = () => Pix.abrir(v, "Muito obrigado pela ajuda!");
+    b.onclick = () => pixLivre(v);
     return b;
   }),
-  (() => { const b = el("button", "btn ghost-light", "Outro valor"); b.type = "button"; b.onclick = () => Pix.abrir(null, "Você digita o valor no app do banco."); return b; })()
+  (() => { const b = el("button", "btn ghost-light", "Outro valor"); b.type = "button"; b.onclick = () => pixLivre(null); return b; })()
 );
 atualizar();
 setInterval(() => { if (!aberto) atualizar(); }, 20000); // pega reservas feitas por outras pessoas

@@ -46,7 +46,9 @@ function itensDoSite_() {
 function montarPainel_() {
   const itens = itensDoSite_();
   const reservas = ler_("reservas", "item_id,item_nome,nome,email,status,criado_em,endereco_enviado_em,email_enviado_em,aviso_enviado_em");
-  const cotas = ler_("cotas", "item_id,qtd,nome,email,status,criado_em,email_enviado_em,aviso_enviado_em");
+  const todasCotas = ler_("cotas", "item_id,qtd,valor,nome,email,status,criado_em,email_enviado_em,aviso_enviado_em");
+  const cotas = todasCotas.filter(c => c.item_id !== "pix-livre");      // cotas e Pix de itens
+  const pixLivres = todasCotas.filter(c => c.item_id === "pix-livre");  // botões de valor do fim do site
 
   const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: Math.round(v * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 });
   const quando = s => Utilities.formatDate(new Date(s), "America/Sao_Paulo", "dd/MM HH:mm");
@@ -116,11 +118,19 @@ function montarPainel_() {
       card_("Pix confirmado", brl(soma(pix(confirmados))), pl(pix(confirmados).length, "pagamento", "pagamentos")) +
       card_("Pix a receber", brl(soma(pix(pendentes))), pl(pix(pendentes).length, "pendente", "pendentes")) +
       card_("Itens de loja", pl(linhas.filter(l => l.endereco && l.r.status === "confirmado").length, "comprado", "comprados"), `de ${linhas.filter(l => l.endereco).length} reservados`) +
+      card_("Pix livre (geral)", brl(pixLivres.reduce((s, p) => s + Number(p.valor || 0), 0)), pl(pixLivres.length, "pessoa", "pessoas")) +
     `</div>` +
     (atencao.length ? `<div class="aviso"><b>Precisa de atenção:</b> ${atencao.map(l => `${esc_(l.r.nome)} (${esc_(l.i.nome)})`).join(", ")}. Sem resposta, a reserva é liberada amanhã. Vale mandar um zap.</div>` : "") +
     `<h2>Quem reservou o quê</h2>` +
     (linhas.length ? `<div class="rolagem"><table class="grande"><thead><tr><th>Pessoa</th><th>Presente</th><th>Reservou em</th><th>Email do endereço</th><th>Email de confirmação</th><th>Situação</th></tr></thead><tbody>${tabela}</tbody></table></div>`
       : `<p class="muted">Ninguém reservou nada ainda.</p>`) +
+    `<h2>Pix livre (geral)</h2>` +
+    (pixLivres.length
+      ? `<p class="muted">Pix dos botões de valor no fim do site. Não é de nenhum item. Confere no extrato do Nubank se caiu.</p>` +
+        `<div class="rolagem"><table class="grande"><thead><tr><th>Pessoa</th><th>Valor</th><th>Quando</th></tr></thead><tbody>` +
+        pixLivres.map(p => `<tr><td><b>${esc_(p.nome)}</b><br><span class="muted">${esc_(p.email || "sem email")}</span></td><td>${brl(Number(p.valor || 0))}</td><td>${quando(p.criado_em)}</td></tr>`).join("") +
+        `</tbody></table></div>`
+      : `<p class="muted">Ninguém mandou Pix livre ainda.</p>`) +
     `<h2>Situação de cada presente</h2><div class="rolagem"><table class="grande">${resumo}</table></div>` +
     `</main>`;
 }
