@@ -53,7 +53,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 function polaroid() {
   const f = el("figure", "mini");
-  const img = el("img"); img.src = C.foto; img.alt = C.casal;
+  const img = el("img"); img.src = "img/casal-resposta.jpg"; img.alt = C.casal;
   f.append(el("div", "tape"), img, el("figcaption", null, C.legenda));
   return f;
 }

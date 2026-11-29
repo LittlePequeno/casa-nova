@@ -148,13 +148,20 @@ function formulario(i, { qtdMax, botao, nota, enviar }) {
   return f;
 }
 
+// a mesma <img> é reaproveitada a cada render, pra foto não piscar quando a lista redesenha
+const fotos = new Map();
+function fotoDe(i) {
+  if (!fotos.has(i.id)) { const img = el("img"); img.src = i.foto; img.alt = i.nome; img.loading = "lazy"; img.decoding = "async"; fotos.set(i.id, img); }
+  return fotos.get(i.id);
+}
+
 function card(i) {
   const cota = ehCota(i);
   const cheio = completo(i);
   const art = el("article", "card" + (cheio ? " taken" : ""));
 
   const thumb = el("div", "thumb");
-  if (i.foto) { const img = el("img"); img.src = i.foto; img.alt = i.nome; img.loading = "lazy"; thumb.append(img); }
+  if (i.foto) thumb.append(fotoDe(i));
   else thumb.textContent = i.sigla || i.nome.slice(0, 2).toUpperCase();
 
   const body = el("div", "body");
@@ -233,15 +240,18 @@ function card(i) {
     const b = el("button", "btn", i.pix ? "Eu dou esse via Pix" : cota ? "Quero dar uma cota" : "Eu dou esse"); b.type = "button";
     b.onclick = () => { aberto = i.id; erro(); aviso(); render(); };
     a.append(b);
+    // item com cotas: um botão principal e as outras opções como links discretos
+    const extras = el("div", "extras");
     if (inteiro(i) && usadas(i) === 0) {
-      const t = el("button", "btn", "Quero dar o item inteiro"); t.type = "button";
+      const t = el("button", "link", "ou dar o item inteiro"); t.type = "button";
       t.onclick = () => { aberto = i.id + ":inteiro"; erro(); aviso(); render(); };
-      a.append(t);
+      extras.append(t);
     }
-    if (cota && i.url) { const l = el("a", "btn ghost", "Ver o modelo"); l.href = i.url; l.target = "_blank"; l.rel = "noopener"; a.append(l); }
+    if (cota && i.url) { const l = el("a", "link", "ver o modelo"); l.href = i.url; l.target = "_blank"; l.rel = "noopener"; extras.append(l); }
     else if (!cota && i.url) { const l = el("a", "btn ghost", "Ver na loja"); l.href = i.url; l.target = "_blank"; l.rel = "noopener"; a.append(l); }
     else if (!cota) { const l = el("button", "btn ghost", "Dar via Pix"); l.type = "button"; l.onclick = () => Pix.abrir(i.preco, i.nome); a.append(l); }
     body.append(a);
+    if (extras.children.length) body.append(extras);
   }
 
   art.append(thumb, body);
@@ -292,6 +302,25 @@ $("mensagem").textContent = C.mensagem;
 $("casal").textContent = C.casal;
 $("foto").src = C.foto;
 $("legenda").textContent = C.legenda;
+document.querySelectorAll("#pilha figcaption").forEach(f => (f.textContent = C.legenda));
+
+// pilha de fotos: a da frente voa pro lado e volta pro fundo
+(() => {
+  const pilha = $("pilha"); let ocupado = false;
+  const trocar = () => {
+    if (ocupado) return; ocupado = true;
+    const fotos = [...pilha.querySelectorAll(".photo")];
+    const frente = fotos.find(f => f.dataset.pos === "0");
+    frente.classList.add("voando");
+    setTimeout(() => {
+      fotos.forEach(f => (f.dataset.pos = (Number(f.dataset.pos) + fotos.length - 1) % fotos.length));
+      frente.classList.remove("voando");
+      setTimeout(() => (ocupado = false), 450);
+    }, 320);
+  };
+  pilha.addEventListener("click", trocar);
+  pilha.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trocar(); } });
+})();
 $("pixvalores").replaceChildren(
   ...(C.pixValores || [50, 100, 200, 500, 1000]).map(v => {
     const b = el("button", "btn", fmt(v)); b.type = "button";

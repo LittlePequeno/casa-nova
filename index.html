@@ -24,11 +24,13 @@
       <p class="lead" id="mensagem"></p>
       <div class="sign" id="casal"></div>
     </div>
-    <figure class="photo">
-      <div class="tape"></div>
-      <img id="foto" alt="Raphael e Deborah">
-      <figcaption id="legenda"></figcaption>
-    </figure>
+    <!-- pilha de fotos: clicar manda a da frente pro fundo -->
+    <div class="stack" id="pilha" role="button" tabindex="0" aria-label="Trocar foto">
+      <figure class="photo" data-pos="0"><div class="tape"></div><img id="foto" alt="Raphael e Deborah"><figcaption id="legenda"></figcaption></figure>
+      <figure class="photo" data-pos="1"><div class="tape"></div><img src="img/casal-endereco.jpg" alt="Raphael e Deborah"><figcaption></figcaption></figure>
+      <figure class="photo" data-pos="2"><div class="tape"></div><img src="img/casal-confirmacao.jpg" alt="Raphael e Deborah"><figcaption></figcaption></figure>
+      <figure class="photo" data-pos="3"><div class="tape"></div><img src="img/casal-resposta.jpg" alt="Raphael e Deborah"><figcaption></figcaption></figure>
+    </div>
   </section>
 
   <section class="progress" aria-label="Progresso">

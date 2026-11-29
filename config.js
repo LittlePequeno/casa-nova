@@ -8,7 +8,7 @@ window.CONFIG = {
 
   casal: "Raphael & Deborah",
   titulo: "A casa tá pronta. Os móveis, nem tanto.",
-  mensagem: "Chegou a hora! A casa é nossa, mas ainda tá meio vazia. Bora ajudar a encher? Escolhe um presente, reserva com seu nome e manda pro nosso endereço!",
+  mensagem: "Chegou a hora! A casa é nossa, mas ainda tá meio vazia. Bora ajudar a encher? Escolhe um presente e manda pro nosso endereço, ou ajuda com uma cota dos itens maiores via Pix!",
   foto: "img/casal.jpg",
   legenda: "os novos moradores",
   pix: "1ce89018-af64-4c67-84a3-0d5a5eec5792",

@@ -13,7 +13,8 @@
  * Depois rode a função instalar() uma vez.
  */
 
-const DIAS_ATE_EMAIL = 5;   // reserva pendente há X dias: manda o email pra pessoa
+const MIN_ATE_EMAIL_ITEM = 60; // item inteiro pendente há X minutos: manda o email de confirmação
+const MIN_ATE_EMAIL_PIX = 20; // cota ou Pix pendente há X minutos: manda o email de confirmação
 const DIAS_ATE_AVISO = 3;   // email sem resposta há X dias: avisa vocês
 const DIAS_ATE_LIBERAR = 1; // aviso feito há X dias e ainda sem resposta: libera o item
 const ASSINATURA = "Raphael & Deborah";
@@ -23,7 +24,11 @@ const MAX_EMAILS_POR_DIA = 30; // trava de segurança
 
 /** A cada 5 minutos: manda o endereço pra quem acabou de reservar (reserva, caso o aviso do site falhe). */
 function rodarRapido() {
-  comTrava_(enviarEnderecos_);
+  comTrava_(() => {
+    enviarEnderecos_();
+    enviarConfirmacoes_([FONTES[0]], `criado_em=lt.${minutosAtras_(MIN_ATE_EMAIL_ITEM)}`); // itens inteiros
+    enviarConfirmacoes_([FONTES[1]], `criado_em=lt.${minutosAtras_(MIN_ATE_EMAIL_PIX)}`); // cotas e Pix
+  });
 }
 
 /**
@@ -43,7 +48,6 @@ function comTrava_(fn) {
 
 /** Uma vez por dia: confirmações, avisos e liberações. */
 function rodar() {
-  enviarConfirmacoes_();
   avisarCasal_();
   liberarExpiradas_();
 }
@@ -86,8 +90,8 @@ const FONTES = [
   { tabela: "cotas",    chave: "id",      tipo: "cota", campos: "id,item_id,item_nome,qtd,nome,email,link_token" },
 ];
 
-function buscar_(filtro) {
-  return FONTES.flatMap(f => sb_("get", `${f.tabela}?select=${f.campos}&${filtro}`).map(r => Object.assign(r, { _f: f })));
+function buscar_(filtro, fontes = FONTES) {
+  return fontes.flatMap(f => sb_("get", `${f.tabela}?select=${f.campos}&${filtro}`).map(r => Object.assign(r, { _f: f })));
 }
 
 function marcarTodos_(linhas, campos) {
@@ -99,10 +103,10 @@ function rotulo_(r) {
   return r._f.tipo === "cota" ? `${nome} (${r.qtd} ${r.qtd > 1 ? "cotas" : "cota"})` : nome;
 }
 
-function enviarConfirmacoes_() {
+function enviarConfirmacoes_(fontes, filtroTempo) {
   // Só itens que existem na lista do site: ninguém usa a função de reserva pra disparar email do seu Gmail pra terceiros.
   const validos = idsDoSite_();
-  const linhas = buscar_(`status=eq.pendente&email_enviado_em=is.null&email=not.is.null&criado_em=lt.${diasAtras_(DIAS_ATE_EMAIL)}`)
+  const linhas = buscar_(`status=eq.pendente&email_enviado_em=is.null&email=not.is.null&${filtroTempo}`, fontes)
     .filter(r => validos.has(r.item_id))
     .slice(0, MAX_EMAILS_POR_DIA);
   const porEmail = {};
@@ -156,7 +160,7 @@ function enviarEndereco_(email, itens) {
     `<td style="background:#f6efe4;border-left:4px solid #3f5e3a;border-radius:10px;padding:16px 18px;font:600 16px/1.6 Arial,Helvetica,sans-serif;color:#2b2420">` +
     `<div style="font:800 11px/1 Arial,Helvetica,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#6f6158;margin-bottom:8px">Endereço de entrega</div>` +
     `${esc_(p.endereco).replace(/\n/g, "<br>")}</td></tr></table>` +
-    par_("É só usar esse endereço no checkout da loja."));
+    par_("É só usar esse endereço no checkout da loja."), "casal-endereco.jpg");
 
   GmailApp.sendEmail(email, "Chá de casa nova Raphael & Deborah: endereço de entrega", texto, { htmlBody: html, name: ASSINATURA });
 }
@@ -195,15 +199,15 @@ function enviarPara_(email, itens) {
     par_(`Só pra gente se organizar: ${pergunta} Dessa forma mantemos tudo atualizado e marcado certinho lá no site!`) +
     botoes +
     (temCota ? `<p style="margin:16px 0 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#6f6158">Chave Pix: <b style="color:#2b2420">${esc_(p.pix)}</b></p>` : "") +
-    `<p style="margin:12px 0 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#6f6158">Se não der notícia em alguns dias, a reserva volta pra lista.</p>`);
+    `<p style="margin:12px 0 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#6f6158">Se não der notícia em alguns dias, a reserva volta pra lista.</p>`, "casal-confirmacao.jpg");
 
   GmailApp.sendEmail(email, "Chá de casa nova Raphael & Deborah: confirmação do presente", texto, { htmlBody: html, name: ASSINATURA });
 }
 
 // ---------- visual dos emails (tabelas e estilo inline: é o que os apps de email entendem) ----------
 
-function layout_(p, titulo, corpo) {
-  const foto = `${p.site}/img/casal.jpg`;
+function layout_(p, titulo, corpo, arquivoFoto = "casal.jpg") {
+  const foto = `${p.site}/img/${arquivoFoto}`;
   return `<!doctype html><html><body style="margin:0;padding:0;background:#f6efe4">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6efe4"><tr><td align="center" style="padding:28px 12px">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fffaf2;border:1px solid #e4d6c3;border-radius:18px">` +
@@ -282,6 +286,10 @@ function marcar_(fonte, linhas, campos) {
 
 function emLista_(linhas, chave = "item_id") {
   return encodeURIComponent(`in.(${linhas.map(r => `"${r[chave]}"`).join(",")})`);
+}
+
+function minutosAtras_(n) {
+  return encodeURIComponent(new Date(Date.now() - n * 60000).toISOString());
 }
 
 function diasAtras_(n) {
